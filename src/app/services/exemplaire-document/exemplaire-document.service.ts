@@ -24,11 +24,11 @@ export class ExemplaireDocumentService {
   ) {}
 
   getAllExemplaireDocuments(): Observable<IExemplaireDocument[]> {
-    return this.http.get<IExemplaireDocument[]>(this.param.api+ this.API_EXEMPLAIRE);
+    return this.http.get<IExemplaireDocument[]>(this.param.apiExemplaire+ this.API_EXEMPLAIRE);
   }
 
   getExemplaireDocumentById(id: string): Observable<IExemplaireDocument> {
-    return this.http.get<IExemplaireDocument>(this.param.api + this.API_EXEMPLAIRE + '/' + id).pipe(map((x) => x));
+    return this.http.get<IExemplaireDocument>(this.param.apiExemplaire + this.API_EXEMPLAIRE + '/' + id).pipe(map((x) => x));
   }
 
   getExemplaireDocumentByOrder(exemplaire: IExemplaireDocument, doc: IDocument) {
@@ -51,7 +51,7 @@ export class ExemplaireDocumentService {
   }
   
   getExemplaireDocumentByIdPersonneRatachee(idPersonne:string): Observable<IExemplaireDocument[]> {
-    return this.http.get<IExemplaireDocument[]>(this.param.api+ this.API_EXEMPLAIRE).pipe(
+    return this.http.get<IExemplaireDocument[]>(this.param.apiExemplaire+ this.API_EXEMPLAIRE).pipe(
       map(x=>
         {
           return x.filter(e=> e.personneRattachee?.id!.toLowerCase() == idPersonne)
@@ -62,7 +62,7 @@ export class ExemplaireDocumentService {
   getExemplaireDocumentByTitre(
     titre: string
   ): Observable<IExemplaireDocument[]> {
-    return this.http.get<IExemplaireDocument[]>(this.param.api+ this.API_EXEMPLAIRE).pipe(
+    return this.http.get<IExemplaireDocument[]>(this.param.apiExemplaire+ this.API_EXEMPLAIRE).pipe(
       map((x) => {
         return x.filter((e) => e.titre.toLowerCase().startsWith(titre));
       })
@@ -70,7 +70,7 @@ export class ExemplaireDocumentService {
   }
 
   ajouterExemplaireDocument(exemplaire: IExemplaireDocument) {
-    return this.http.post(this.param.api+ this.API_EXEMPLAIRE, exemplaire);
+    return this.http.post(this.param.apiExemplaire+ this.API_EXEMPLAIRE, exemplaire);
   }
 
   // Methode permettant de creer le code de l'exemplaire en fonction du format de code
