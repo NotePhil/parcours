@@ -14,8 +14,8 @@ import { ModalCodebarreService } from './modal-codebarre.service';
  * Composant modal Angular Material de scan de codes-barres et de QR codes
  * (mode scan unique ou scan multiple).
  *
- * Redirigé vers le service Python `pythonCodeBarReader` (via `ModalCodebarreService`
- * et `GlobalVariables.apiPythonCodeBarReader`) en remplacement de `@zxing/library`.
+ * Redirigé vers le service Python `parcours_scan` (via `ModalCodebarreService`
+ * et `GlobalVariables.apiParcoursScan`) en remplacement de `@zxing/library`.
  */
 @Component({
   selector: 'app-modal-codebarre',
@@ -71,7 +71,7 @@ export class ModalCodebarreComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Ouvre la caméra du navigateur, initialise la session sur `pythonCodeBarReader`
+   * Ouvre la caméra du navigateur, initialise la session sur `parcours_scan`
    * et lance le mode de scan approprié (`multipleScan` ou scan unique).
    */
   createMediaStream(): void {
@@ -90,13 +90,13 @@ export class ModalCodebarreComponent implements AfterViewInit, OnDestroy {
             videoEl.srcObject = stream;
             videoEl.play().catch(() => {});
 
-            // Initialise la session côté pythonCodeBarReader
+            // Initialise la session côté parcours_scan
             this.barService
               .createMediaStream(!this.multipleScan, this.multipleScan)
               .subscribe({
                 error: (err) =>
                   console.warn(
-                    'Impossible d’initialiser la session pythonCodeBarReader :',
+                    'Impossible d’initialiser la session parcours_scan :',
                     err
                   ),
               });
@@ -120,7 +120,7 @@ export class ModalCodebarreComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Mode scan unique : capture des frames vidéo et interroge `/scanCode` sur
-   * `pythonCodeBarReader` jusqu'à lecture d'un code, puis ferme la fenêtre modale.
+   * `parcours_scan` jusqu'à lecture d'un code, puis ferme la fenêtre modale.
    */
   scanCode(): void {
     if (!this.isScanning) {
@@ -155,7 +155,7 @@ export class ModalCodebarreComponent implements AfterViewInit, OnDestroy {
       },
       error: (err) => {
         console.error(
-          'Error while scanning with pythonCodeBarReader: ',
+          'Error while scanning with parcours_scan: ',
           err
         );
         if (this.isScanning) {
@@ -167,7 +167,7 @@ export class ModalCodebarreComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Mode scan multiple : capture des frames vidéo et interroge `/scanMultipleCodes`
-   * sur `pythonCodeBarReader` en continu, avec un délai entre chaque code lu.
+   * sur `parcours_scan` en continu, avec un délai entre chaque code lu.
    */
   scanMultipleCodes(): void {
     if (!this.isScanning) {
@@ -204,7 +204,7 @@ export class ModalCodebarreComponent implements AfterViewInit, OnDestroy {
         },
         error: (err) => {
           console.error(
-            'Error while scanning with pythonCodeBarReader: ',
+            'Error while scanning with parcours_scan: ',
             err
           );
           if (this.isScanning) {
@@ -222,7 +222,7 @@ export class ModalCodebarreComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Arrête le scanner, libère les pistes vidéo de la caméra et informe `pythonCodeBarReader`.
+   * Arrête le scanner, libère les pistes vidéo de la caméra et informe `parcours_scan`.
    */
   stopScanner(): void {
     const wasScanning = this.isScanning;
@@ -242,7 +242,7 @@ export class ModalCodebarreComponent implements AfterViewInit, OnDestroy {
       this.barService.stopScanner().subscribe({
         error: (err) =>
           console.warn(
-            'Erreur lors de l’arrêt du scanner pythonCodeBarReader :',
+            'Erreur lors de l’arrêt du scanner parcours_scan :',
             err
           ),
       });

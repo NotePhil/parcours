@@ -14,8 +14,8 @@ import { ModalCodebarreService } from '../modal-codebarre/modal-codebarre.servic
 /**
  * Composant de scan continu de codes-barres et de QR codes.
  *
- * Redirigé vers le nouveau service Python `pythonCodeBarReader` (via `ModalCodebarreService`
- * et `GlobalVariables.apiPythonCodeBarReader`) en remplacement de l'ancien lecteur
+ * Redirigé vers le nouveau service Python `parcours_scan` (via `ModalCodebarreService`
+ * et `GlobalVariables.apiParcoursScan`) en remplacement de l'ancien lecteur
  * local `@zxing/library`.
  *
  * Toutes les propriétés (`isCameraOpen`, `mediaStream`, `scannerSubscription`,
@@ -60,7 +60,7 @@ export class ModalCodebarreScanContinueComponent
 
   /**
    * Ouvre le flux vidéo de la caméra utilisateur, initialise la session sur
-   * l'API `pythonCodeBarReader` puis lance la boucle de lecture continue.
+   * l'API `parcours_scan` puis lance la boucle de lecture continue.
    */
   createMediaStream(): void {
     if (!this.isCameraOpen) {
@@ -77,13 +77,13 @@ export class ModalCodebarreScanContinueComponent
               });
               this.isCameraOpen = true;
 
-              // Initialise la session de scan côté serveur pythonCodeBarReader
+              // Initialise la session de scan côté serveur parcours_scan
               this.barService
                 .createMediaStream(this.autoCloseOnScan, true)
                 .subscribe({
                   error: (err) =>
                     console.warn(
-                      'Impossible d’initialiser la session pythonCodeBarReader :',
+                      'Impossible d’initialiser la session parcours_scan :',
                       err
                     ),
                 });
@@ -101,7 +101,7 @@ export class ModalCodebarreScanContinueComponent
 
   /**
    * Capture une frame depuis la balise `<video>` et l'envoie à l'endpoint
-   * `/scanMultipleCodes` du service `pythonCodeBarReader`.
+   * `/scanMultipleCodes` du service `parcours_scan`.
    *
    * - Si un code-barre ou QR code est détecté : diffuse le résultat via `handleScanResult`,
    *   joue le bip sonore, puis ferme le scanner (si `autoCloseOnScan`) ou attend 1500 ms
@@ -155,7 +155,7 @@ export class ModalCodebarreScanContinueComponent
         },
         error: (err) => {
           console.error(
-            'Error while scanning with pythonCodeBarReader:',
+            'Error while scanning with parcours_scan:',
             err
           );
           if (this.isCameraOpen) {
@@ -168,7 +168,7 @@ export class ModalCodebarreScanContinueComponent
 
   /**
    * Désactive complètement la caméra, annule les requêtes/temporisateurs actifs,
-   * notifie l'arrêt au service `pythonCodeBarReader` et masque l'interface de scan.
+   * notifie l'arrêt au service `parcours_scan` et masque l'interface de scan.
    */
   stopScanner(): void {
     const wasOpen = this.isCameraOpen;
@@ -191,7 +191,7 @@ export class ModalCodebarreScanContinueComponent
       this.barService.stopScanner().subscribe({
         error: (err) =>
           console.warn(
-            'Erreur lors de l’arrêt du scanner pythonCodeBarReader :',
+            'Erreur lors de l’arrêt du scanner parcours_scan :',
             err
           ),
       });
@@ -255,7 +255,7 @@ export class ModalCodebarreScanContinueComponent
 
   /**
    * Capture l'image courante affichée dans la balise `<video>` et la convertit
-   * en Data URL JPEG Base64 prête à être envoyée au service `pythonCodeBarReader`.
+   * en Data URL JPEG Base64 prête à être envoyée au service `parcours_scan`.
    */
   private captureVideoFrame(): string | null {
     const videoEl: HTMLVideoElement | undefined = this.video?.nativeElement;

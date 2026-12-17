@@ -6,6 +6,7 @@ import { TypeMouvement } from 'src/app/modele/typeMouvement';
 import { DocumentService } from 'src/app/services/documents/document.service';
 import { DonneesEchangeService } from 'src/app/services/donnees-echange/donnees-echange.service';
 import { IEtats } from 'src/app/modele/etats';
+import { ErrorHandlingService } from 'src/app/services/errors/error-handling.service';
 
 @Component({
   selector: 'app-view-form-document',
@@ -40,7 +41,8 @@ export class ViewFormDocumentComponent implements OnInit {
     private router: Router,
     private dataEnteteMenuService: DonneesEchangeService,
     private infosPath: ActivatedRoute,
-    private serviceDocument: DocumentService
+    private serviceDocument: DocumentService,
+    private errorHandlingService: ErrorHandlingService
   ) { }
 
   ngOnInit(): void {
@@ -58,6 +60,11 @@ export class ViewFormDocumentComponent implements OnInit {
     let idDocument = this.infosPath.snapshot.paramMap.get('idDocument');
     if (idDocument != null && idDocument !== '') {
       this.serviceDocument.getDocumentById(idDocument).subscribe((x) => {
+        // Redirige vers la page d'erreur si le document n'existe pas en base de données
+        if (!x) {
+          this.errorHandlingService.handleNotFoundEntity('document', idDocument);
+          return;
+        }
         this.document = x;
       });
     }
@@ -81,6 +88,9 @@ export class ViewFormDocumentComponent implements OnInit {
     let idDocument = this.infosPath.snapshot.paramMap.get('idDocument');
     if (idDocument != null && idDocument !== '') {
       this.serviceDocument.getDocumentById(idDocument).subscribe(async (x) => {
+        if (!x) {
+          return;
+        }
         if (x.docEtats && x.docEtats.length > 0) {
           try {
             const graphDefinition = this.dataEnteteMenuService.genratedgraphe(x.docEtats);

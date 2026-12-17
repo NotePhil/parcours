@@ -32,6 +32,7 @@ import { IAssociationCategorieAttributs } from 'src/app/modele/association-categ
 import { TypeMouvement } from 'src/app/modele/typeMouvement';
 import { ModalDocEtatsComponent } from '../../shared/modal-document-doc-etats/modal-document-doc-etats.component';
 import { IDocEtats } from 'src/app/modele/doc-etats';
+import { ErrorHandlingService } from 'src/app/services/errors/error-handling.service';
 
 @Component({
   selector: 'app-new-form-document',
@@ -109,7 +110,8 @@ export class NewFormDocumentComponent implements OnInit {
     private serviceDocument: DocumentService,
     private serviceMission: MissionsService,
     private donneeDocCatService: DonneesEchangeService,
-    private dialogDef: MatDialog
+    private dialogDef: MatDialog,
+    private errorHandlingService: ErrorHandlingService
   ) {
     this.forme = this.formBuilder.group({
       _missions: new FormControl<string | IMission[]>(''),
@@ -145,6 +147,11 @@ export class NewFormDocumentComponent implements OnInit {
       this.btnLibelle = 'Modifier';
       this.titre = 'Document à Modifier';
       this.serviceDocument.getDocumentById(idDocument).subscribe((x) => {
+        // Redirige vers la page d'erreur si le document demandé n'existe pas en base de données
+        if (!x) {
+          this.errorHandlingService.handleNotFoundEntity('document', idDocument);
+          return;
+        }
         this.document = x;
         if (this.document.contientRessources == true) {
           this.forme.controls['afficherPrix'].enable();

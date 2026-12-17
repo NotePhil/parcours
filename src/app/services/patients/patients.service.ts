@@ -1,17 +1,22 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, forkJoin, of, throwError } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { IPatient } from 'src/app/modele/Patient';
-import { forkJoin, of } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
 import { GlobalVariables } from 'src/globalVariables';
+import { ErrorHandlingService } from '../errors/error-handling.service';
+import { SKIP_ERROR_REDIRECT } from '../errors/http-error.interceptor';
 
 @Injectable({
   providedIn: 'root',
 })
 export class PatientsService {
   selectedpersonnesRatacheess: IPatient[] = [];
-  constructor(private http: HttpClient, private param: GlobalVariables) { }
+  constructor(
+    private http: HttpClient,
+    private param: GlobalVariables,
+    private errorHandlingService: ErrorHandlingService
+  ) { }
 
   // Récupérer tous les patients
   getAllPatients(): Observable<IPatient[]> {
@@ -22,9 +27,70 @@ export class PatientsService {
     return this.http.get<any[]>(this.param.api + 'personnes/personnes').pipe(map((x) => x));
   }
 
-  // Récupérer un patient par son ID
-  getPatientById(id: string): Observable<IPatient> {
-    return this.http.get<IPatient>(this.param.api + 'personnes/personnesphysique/' + id).pipe(map((x) => x));
+  /**
+   * Récupère un patient par son ID.
+   * Si l'endpoint direct "personnes/personnesphysique/{id}" renvoie 404 ou vide
+   * (route absente côté backend), bascule sur la recherche dans la liste en BD
+   * avant de conclure que l'ID n'existe réellement pas.
+   */
+  getPatientById(id: string, redirectOnNotFound: boolean = true): Observable<IPatient> {
+    if (!id || id === 'null' || id === 'undefined') {
+      if (redirectOnNotFound) {
+        this.errorHandlingService.handleNotFoundEntity('personnesphysique', id);
+      }
+      return EMPTY;
+    }
+
+    const urlDirecte = this.param.api + 'personnes/personnesphysique/' + id;
+    const context = new HttpContext().set(SKIP_ERROR_REDIRECT, true);
+
+    return this.http.get<IPatient>(urlDirecte, { context }).pipe(
+      switchMap((patient) => {
+        if (patient && Object.keys(patient).length > 0) {
+          return of(patient);
+        }
+        return this.rechercherPatientEnRepli(id, redirectOnNotFound);
+      }),
+      catchError((error: HttpErrorResponse) => {
+        // En cas de 404 sur la route directe, vérifie dans la liste complète avant de rediriger vers BD-404
+        if (error.status === 404) {
+          return this.rechercherPatientEnRepli(id, redirectOnNotFound);
+        }
+        if (redirectOnNotFound) {
+          this.errorHandlingService.handleHttpError(error, urlDirecte, 'GET');
+        }
+        return throwError(() => error);
+      })
+    );
+  }
+
+  /**
+   * Recherche de repli dans /personnes/personnesphysique puis /personnes/personnes.
+   * Déclenche BD-404 uniquement si l'ID est réellement absent de la base de données.
+   */
+  private rechercherPatientEnRepli(id: string, redirectOnNotFound: boolean): Observable<IPatient> {
+    return this.getAllPatients().pipe(
+      switchMap((patients) => {
+        const trouve = (patients || []).find((p) => String(p.id) === String(id));
+        if (trouve) {
+          return of(trouve);
+        }
+        return this.getAllPersonnes().pipe(
+          switchMap((personnes) => {
+            const personneTrouvee = (personnes || []).find(
+              (p) => String(p.id) === String(id)
+            ) as IPatient | undefined;
+            if (personneTrouvee) {
+              return of(personneTrouvee);
+            }
+            if (redirectOnNotFound) {
+              this.errorHandlingService.handleNotFoundEntity('personnesphysique', id);
+            }
+            return EMPTY;
+          })
+        );
+      })
+    );
   }
 
   // Récupérer des patients par leur nom

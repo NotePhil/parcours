@@ -1,22 +1,35 @@
 <div id="mainSection" class="error-page-wrapper">
   <div class="card error-card">
+    <!-- En-tête vert fidèle au modèle des autres pages -->
     <div class="card-header entete error-header">
       <i class="fas {{ errorInfo.icon }} mr-2" aria-hidden="true"></i>
       <span>{{ errorInfo.titre }}</span>
     </div>
 
     <div class="card-body error-body">
+      <!-- Code d'erreur (HTTP ou code métier BD/Formulaire) -->
       <div class="error-code-badge" [ngClass]="'severity-' + errorInfo.severity">
-        <span class="error-code">{{ errorInfo.code }}</span>
+        <span class="error-code" [class.error-code-text]="errorInfo.code.length > 3">
+          {{ errorInfo.code }}
+        </span>
       </div>
 
+      <!-- Signification claire de l'erreur -->
       <p class="error-meaning">{{ errorInfo.signification }}</p>
 
+      <!-- Précision contextuelle courte (ID, ressource ou cause formulaire) si disponible -->
+      <p class="error-detail" *ngIf="errorInfo.detail">
+        <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
+        <span>{{ errorInfo.detail }}</span>
+      </p>
+
+      <!-- Suggestion de résolution si disponible -->
       <div class="error-suggestion" *ngIf="errorInfo.suggestion">
         <i class="fas fa-lightbulb suggestion-icon" aria-hidden="true"></i>
         <span>{{ errorInfo.suggestion }}</span>
       </div>
 
+      <!-- Boutons d'action -->
       <div class="error-actions">
         <button type="button" class="btn btn-error-retour" (click)="retour()">
           <i class="fas fa-reply mr-2" aria-hidden="true"></i>

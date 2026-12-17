@@ -72,9 +72,12 @@ export class NewTicketComponent implements OnInit {
 
   ngOnInit(): void {
     this.mainPatientId = sessionStorage.getItem('id_patient')!;
-    this.patientsService.getPatientById(this.mainPatientId).subscribe((x) => {
+    // Ne charge le patient que si un identifiant valide est présent en session
+    if (this.mainPatientId && this.mainPatientId !== 'null' && this.mainPatientId !== 'undefined') {
+      this.patientsService.getPatientById(this.mainPatientId).subscribe((x) => {
         this.personneTicketCourant = x;
-      })
+      });
+    }
     // this.personnesRatacheess$ = this.getpersonnesRatacheess();
     this.btnLibelleNew = 'Continuer';
     this.services$ = this.getAllServices();

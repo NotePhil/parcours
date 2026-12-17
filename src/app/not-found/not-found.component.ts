@@ -2,106 +2,20 @@ import { Location } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { combineLatest, Subscription } from 'rxjs';
+import {
+  CATALOGUE_ERREURS,
+  ErrorHandlingService,
+  IErrorDetails,
+} from '../services/errors/error-handling.service';
 
-export interface IErrorDetails {
-  code: string;
-  titre: string;
-  signification: string;
-  suggestion?: string;
-  icon: string;
-  severity: 'warning' | 'danger' | 'info';
-  canRetry?: boolean;
-}
+export { IErrorDetails };
 
-const CATALOGUE_ERREURS: Record<string, IErrorDetails> = {
-  '400': {
-    code: '400',
-    titre: 'Requête invalide',
-    signification: 'Les informations transmises ne peuvent pas être traitées.',
-    suggestion: 'Vérifiez les données saisies puis recommencez.',
-    icon: 'fa-exclamation-circle',
-    severity: 'info',
-  },
-  '401': {
-    code: '401',
-    titre: 'Authentification requise',
-    signification: 'Votre session a expiré ou vous devez être connecté pour accéder à cette page.',
-    suggestion: 'Reconnectez-vous avec vos identifiants.',
-    icon: 'fa-lock',
-    severity: 'warning',
-  },
-  '403': {
-    code: '403',
-    titre: 'Accès refusé',
-    signification: 'Vous ne disposez pas des droits nécessaires pour consulter cette ressource.',
-    suggestion: 'Contactez votre administrateur si cet accès vous est nécessaire.',
-    icon: 'fa-ban',
-    severity: 'danger',
-  },
-  '404': {
-    code: '404',
-    titre: 'Page introuvable',
-    signification: 'La page ou la ressource demandée n\'existe pas ou a été déplacée.',
-    suggestion: 'Vérifiez l\'adresse saisie ou revenez à l\'accueil.',
-    icon: 'fa-compass',
-    severity: 'warning',
-  },
-  '408': {
-    code: '408',
-    titre: 'Délai d\'attente dépassé',
-    signification: 'Le serveur a mis trop de temps à répondre à votre demande.',
-    suggestion: 'Vérifiez votre connexion puis réessayez.',
-    icon: 'fa-clock',
-    severity: 'warning',
-    canRetry: true,
-  },
-  '500': {
-    code: '500',
-    titre: 'Erreur interne du serveur',
-    signification: 'Une erreur inattendue est survenue lors du traitement de votre demande.',
-    suggestion: 'Réessayez dans quelques instants ou contactez le support technique.',
-    icon: 'fa-server',
-    severity: 'danger',
-    canRetry: true,
-  },
-  '502': {
-    code: '502',
-    titre: 'Passerelle invalide',
-    signification: 'Le serveur a reçu une réponse invalide d\'un service distant.',
-    suggestion: 'Patientez quelques instants puis réessayez.',
-    icon: 'fa-plug',
-    severity: 'danger',
-    canRetry: true,
-  },
-  '503': {
-    code: '503',
-    titre: 'Service indisponible',
-    signification: 'Le service est temporairement indisponible ou en maintenance.',
-    suggestion: 'Veuillez réessayer ultérieurement.',
-    icon: 'fa-tools',
-    severity: 'danger',
-    canRetry: true,
-  },
-  '504': {
-    code: '504',
-    titre: 'Temps de réponse expiré',
-    signification: 'Le serveur n\'a pas reçu de réponse dans le délai imparti.',
-    suggestion: 'Réessayez dans quelques instants.',
-    icon: 'fa-hourglass-end',
-    severity: 'danger',
-    canRetry: true,
-  },
-  '0': {
-    code: 'ERR',
-    titre: 'Connexion impossible',
-    signification: 'Impossible de joindre le serveur pour le moment.',
-    suggestion: 'Vérifiez votre connexion réseau puis réessayez.',
-    icon: 'fa-wifi',
-    severity: 'danger',
-    canRetry: true,
-  },
-};
-
+/**
+ * Page centralisée de gestion des erreurs :
+ * - Erreurs de routage / HTTP (400, 401, 403, 404, 408, 409, 422, 429, 500, 502, 503, 504, 0/réseau)
+ * - Erreurs liées aux données (ID inexistant en BD, BD vide, BD surchargée)
+ * - Erreurs empêchant l'affichage correct d'un formulaire
+ */
 @Component({
   selector: 'app-not-found',
   templateUrl: './not-found.component.html',
@@ -114,7 +28,8 @@ export class NotFoundComponent implements OnInit, OnDestroy {
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private location: Location
+    private location: Location,
+    private errorHandlingService: ErrorHandlingService
   ) {}
 
   ngOnInit(): void {
@@ -124,33 +39,59 @@ export class NotFoundComponent implements OnInit, OnDestroy {
       this.route.data,
     ]).subscribe(([params, queryParams, data]) => {
       const state = (history.state || {}) as Partial<IErrorDetails & { message?: string }>;
+      const storedError = this.errorHandlingService.getLastError();
+
+      const paramCode = params.get('code');
+      const queryCode = queryParams.get('code');
+
+      // Réutilise le contexte enregistré par ErrorHandlingService s'il correspond à la route d'erreur
+      const useStoredContext =
+        !!storedError &&
+        (!!paramCode || !!queryCode || state.code !== undefined) &&
+        (!paramCode ||
+          paramCode.toUpperCase() === storedError.code.toUpperCase() ||
+          this.errorHandlingService.resolveError(paramCode).code === storedError.code);
 
       const rawCode =
-        params.get('code') ??
-        queryParams.get('code') ??
+        paramCode ??
+        queryCode ??
         (data['code'] !== undefined ? String(data['code']) : undefined) ??
         (state.code !== undefined ? String(state.code) : undefined) ??
+        (useStoredContext ? storedError?.code : undefined) ??
         '404';
 
-      const baseError = this.resolveError(rawCode);
+      const baseError = this.errorHandlingService.resolveError(rawCode);
+      const contextSource: Partial<IErrorDetails & { message?: string }> = {
+        ...(useStoredContext && storedError ? storedError : {}),
+        ...state,
+      };
 
-      const customTitre = queryParams.get('titre') ?? state.titre;
+      const customTitre = queryParams.get('titre') ?? contextSource.titre;
       const customSignification =
         queryParams.get('signification') ??
         queryParams.get('message') ??
-        state.signification ??
-        state.message;
+        contextSource.signification ??
+        contextSource.message;
+      const customDetail = queryParams.get('detail') ?? contextSource.detail;
       const hasCustomSuggestion =
-        queryParams.has('suggestion') || state.suggestion !== undefined;
+        queryParams.has('suggestion') || contextSource.suggestion !== undefined;
       const customSuggestion = queryParams.has('suggestion')
         ? queryParams.get('suggestion') || undefined
-        : state.suggestion || undefined;
+        : contextSource.suggestion || undefined;
 
       this.errorInfo = {
         ...baseError,
         titre: customTitre || baseError.titre,
         signification: customSignification || baseError.signification,
+        detail: customDetail || undefined,
         suggestion: hasCustomSuggestion ? customSuggestion : baseError.suggestion,
+        icon: contextSource.icon || baseError.icon,
+        severity: contextSource.severity || baseError.severity,
+        canRetry:
+          contextSource.canRetry !== undefined
+            ? contextSource.canRetry
+            : baseError.canRetry,
+        sourceUrl: contextSource.sourceUrl,
       };
     });
   }
@@ -159,7 +100,9 @@ export class NotFoundComponent implements OnInit, OnDestroy {
     this.subscription?.unsubscribe();
   }
 
+  /** Revient à la page précédente dans l'historique du navigateur */
   retour(): void {
+    this.errorHandlingService.clearLastError();
     this.location.back();
   }
 
@@ -168,40 +111,28 @@ export class NotFoundComponent implements OnInit, OnDestroy {
    * sinon vers la page de connexion.
    */
   allerAccueil(): void {
+    this.errorHandlingService.clearLastError();
     this.router.navigate([this.estConnecte() ? '/parcours/accueil' : '/login']);
   }
 
+  /** Redirige vers la page de connexion (cas 401) */
   allerConnexion(): void {
+    this.errorHandlingService.clearLastError();
     this.router.navigate(['/login']);
   }
 
+  /**
+   * Relance la page d'origine sur laquelle l'erreur est survenue,
+   * ou recharge la page courante si aucune URL d'origine n'est connue.
+   */
   reessayer(): void {
-    window.location.reload();
-  }
-
-  private resolveError(code: string): IErrorDetails {
-    const normalized = code.trim();
-    if (CATALOGUE_ERREURS[normalized]) {
-      return CATALOGUE_ERREURS[normalized];
+    const cible = this.errorInfo.sourceUrl;
+    this.errorHandlingService.clearLastError();
+    if (cible && !cible.includes('/erreur')) {
+      this.router.navigateByUrl(cible);
+    } else {
+      window.location.reload();
     }
-
-    const numericCode = Number(normalized);
-    const severity: IErrorDetails['severity'] =
-      !isNaN(numericCode) && numericCode >= 500
-        ? 'danger'
-        : !isNaN(numericCode) && numericCode >= 400
-          ? 'warning'
-          : 'info';
-
-    return {
-      code: normalized || '404',
-      titre: normalized ? `Erreur ${normalized}` : 'Erreur inattendue',
-      signification: 'Une erreur est survenue lors du traitement de votre demande.',
-      suggestion: 'Revenez à la page précédente ou à l\'accueil, puis réessayez.',
-      icon: 'fa-exclamation-triangle',
-      severity,
-      canRetry: severity === 'danger',
-    };
   }
 
   private estConnecte(): boolean {

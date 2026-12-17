@@ -45,6 +45,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ModalMouvementCaisseComponent } from '../../shared/modal-mouvement-caisse/modal-mouvement-caisse.component';
 import { ModalBilleterieComponent } from '../../shared/modal-billeterie/modal-billeterie.component';
 import { IPrecoMvtQte } from 'src/app/modele/precomvtqte';
+import { ErrorHandlingService } from 'src/app/services/errors/error-handling.service';
 
 @Component({
   selector: 'app-new-exemplaire',
@@ -263,7 +264,8 @@ export class NewExemplaireComponent implements OnInit, AfterViewInit {
     private dialogDef: MatDialog,
     private mvtCaisseService: MouvementCaisseService,
     private compteService: ComptesService,
-    private caisseService: CaissesService
+    private caisseService: CaissesService,
+    private errorHandlingService: ErrorHandlingService
   ) {
     this.formeExemplaire = this.formBuilder.group({
       _exemplaireDocument: new FormArray([]),
@@ -288,28 +290,31 @@ export class NewExemplaireComponent implements OnInit, AfterViewInit {
     this.fCaisse['montant'].disable();
     this.fCaisse['sommeMontantTotalVerse'].disable();
     let idPersonne: string = this.donneeEchangeService.getExemplairePersonneRatachee()
-    this.servicePatient.getPatientById(idPersonne).subscribe(
-      patientTrouve => {
-        this.laPersonneRattachee = patientTrouve;
-        if (patientTrouve != undefined) {
-          this.nomPatientCourant = this.laPersonneRattachee.nom + " " + this.laPersonneRattachee.prenom
-          console.log('compte personne rattaché :', this.laPersonneRattachee?.id);
-          this.compteService.getCompteByUser(this.laPersonneRattachee.id!).subscribe(
-            account => {
-              this.compte = account;
-              if (this.compte?.solde == 0 || this.compte?.solde == null) {
-                this.formeExemplaire.controls['use'].disable()
+    // Ne charge la personne rattachée que si un identifiant valide existe en session
+    if (idPersonne && idPersonne !== 'null' && idPersonne !== 'undefined') {
+      this.servicePatient.getPatientById(idPersonne).subscribe(
+        patientTrouve => {
+          this.laPersonneRattachee = patientTrouve;
+          if (patientTrouve != undefined) {
+            this.nomPatientCourant = this.laPersonneRattachee.nom + " " + this.laPersonneRattachee.prenom
+            console.log('compte personne rattaché :', this.laPersonneRattachee?.id);
+            this.compteService.getCompteByUser(this.laPersonneRattachee.id!).subscribe(
+              account => {
+                this.compte = account;
+                if (this.compte?.solde == 0 || this.compte?.solde == null) {
+                  this.formeExemplaire.controls['use'].disable()
+                }
+                else if (this.compte?.solde > 0) {
+                  this.fCaisse['solde'].setValue(this.compte?.solde);
+                  this.soldeCompte = this.compte?.solde!;
+                }
               }
-              else if (this.compte?.solde > 0) {
-                this.fCaisse['solde'].setValue(this.compte?.solde);
-                this.soldeCompte = this.compte?.solde!;
-              }
-            }
-          )
+            )
+          }
+          console.log("personne ratachée :", this.nomPatientCourant);
         }
-        console.log("personne ratachée :", this.nomPatientCourant);
-      }
-    )
+      )
+    }
     this.caisseService.getAllCaisses().subscribe(
       (reponse) => {
         this.caisses = reponse
@@ -579,6 +584,18 @@ export class NewExemplaireComponent implements OnInit, AfterViewInit {
       this.serviceExemplaire
         .getExemplaireDocumentById(this.idExemplaire)
         .subscribe((x) => {
+          // Redirige vers la page d'erreur si l'exemplaire demandé n'existe pas en BD
+          if (!x) {
+            this.errorHandlingService.handleNotFoundEntity('exemplaire', this.idExemplaire);
+            return;
+          }
+          if (!Array.isArray(x.attributs)) {
+            this.errorHandlingService.handleFormRenderError(
+              'exemplaire',
+              "Les attributs de l'exemplaire sont absents ou invalides."
+            );
+            return;
+          }
           this.exemplaire = x;
           this.document = x
           this.document.idDocument = x.idDocument
@@ -635,6 +652,18 @@ export class NewExemplaireComponent implements OnInit, AfterViewInit {
       this.serviceDocument
         .getDocumentById(this.idDocument)
         .subscribe((document) => {
+          // Redirige vers la page d'erreur si le modèle de document n'existe pas en BD
+          if (!document) {
+            this.errorHandlingService.handleNotFoundEntity('document', this.idDocument);
+            return;
+          }
+          if (!Array.isArray(document.attributs)) {
+            this.errorHandlingService.handleFormRenderError(
+              'exemplaire',
+              'Les attributs du document modèle sont manquants ou invalides.'
+            );
+            return;
+          }
           this.document = document;
           this.totalAttribut = document.attributs.length - 1;
           this.formerEnteteTableauMissions()
@@ -645,15 +674,17 @@ export class NewExemplaireComponent implements OnInit, AfterViewInit {
           }
           if (this.document.beneficiaireObligatoire) {
             let idPersonne: string = this.donneeEchangeService.getExemplairePersonneRatachee()
-            this.servicePatient.getPatientById(idPersonne).subscribe(
-              patientTrouve => {
-                this.laPersonneRattachee = patientTrouve;
-                if (patientTrouve != undefined) {
-                  this.nomPatientCourant = this.laPersonneRattachee.nom + " " + this.laPersonneRattachee.prenom
+            if (idPersonne && idPersonne !== 'null' && idPersonne !== 'undefined') {
+              this.servicePatient.getPatientById(idPersonne).subscribe(
+                patientTrouve => {
+                  this.laPersonneRattachee = patientTrouve;
+                  if (patientTrouve != undefined) {
+                    this.nomPatientCourant = this.laPersonneRattachee.nom + " " + this.laPersonneRattachee.prenom
 
+                  }
                 }
-              }
-            )
+              )
+            }
           }
         });
     }

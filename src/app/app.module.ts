@@ -1,8 +1,8 @@
 import '@angular/compiler';
-import { NgModule } from '@angular/core';
+import { ErrorHandler, NgModule } from '@angular/core';
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, HttpClient, HttpClientModule } from '@angular/common/http';
 import { InMemDBService } from './backend/backend';
 import { NotFoundComponent } from './not-found/not-found.component';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
@@ -23,6 +23,8 @@ import { BrowserAnimationsModule, NoopAnimationsModule } from '@angular/platform
 import { RequestPasswordResetComponent } from './request-password-reset/request-password-reset.component';
 import { ResetPasswordComponent } from './reset-password/reset-password.component';
 import { AuthGuard } from './verify-users/auth/auth.guard';
+import { HttpErrorInterceptor } from './services/errors/http-error.interceptor';
+import { GlobalErrorHandler } from './services/errors/global-error.handler';
 
 @NgModule({
   declarations: [AppComponent, LoginComponent, NotFoundComponent, RequestPasswordResetComponent, ResetPasswordComponent],
@@ -55,7 +57,21 @@ import { AuthGuard } from './verify-users/auth/auth.guard';
     BrowserAnimationsModule,
     NoopAnimationsModule
   ],
-  providers: [AuthGuard, AuthentificationService],
+  providers: [
+    AuthGuard,
+    AuthentificationService,
+    // Intercepteur global des erreurs HTTP et des réponses vides/surchargées de la BD
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: HttpErrorInterceptor,
+      multi: true,
+    },
+    // Gestionnaire global des erreurs d'exécution / affichage de formulaire
+    {
+      provide: ErrorHandler,
+      useClass: GlobalErrorHandler,
+    },
+  ],
   bootstrap: [AppComponent],
 })
 export class AppModule {}

@@ -9,6 +9,6 @@ export class GlobalVariables {
     apiExemplaire: string = "http://localhost:8685/exemplaireparcours/";
     // api: string = "http://localhost:4200/parcours/";
 
-    // URL de base de l'API Python de lecture de codes-barres et QR codes (pythonCodeBarReader)
-    apiPythonCodeBarReader: string = "http://localhost:8000/";
+    // URL de base de l'API Python de lecture de codes-barres et QR codes (parcours_scan)
+    apiParcoursScan: string = "http://localhost:8000/";
 }

@@ -97,11 +97,13 @@ export class HistoriqueParPersonneComponent implements OnInit {
   ngOnInit(): void {
 
     let idPersonne : string = this.donneeExemplairePersonneRatacheeService.getExemplairePersonneRatachee()
-    this.servicePatient.getPatientById(idPersonne).subscribe(
-      patientTrouve =>{
-        this.exemplaire.personneRattachee =  patientTrouve;
-      }
-    )
+    if (idPersonne && idPersonne !== 'null' && idPersonne !== 'undefined') {
+      this.servicePatient.getPatientById(idPersonne).subscribe(
+        patientTrouve =>{
+          this.exemplaire.personneRattachee =  patientTrouve;
+        }
+      )
+    }
     
     this.serviceExemplaire.getExemplaireDocumentByIdPersonneRatachee(idPersonne).subscribe(valeurs => {
       this.dataSourceAutresExemplaires.data = valeurs;

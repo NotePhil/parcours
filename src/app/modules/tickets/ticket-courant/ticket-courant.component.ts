@@ -43,7 +43,8 @@ export class TicketCourantComponent implements OnInit {
       this.ticketRecent = this.getMinDate(valeur);
 
       if (this.ticketRecent?.idPersonne) {
-        this.servicePatient.getPatientById(this.ticketRecent?.idPersonne).subscribe(
+        // Appel silencieux en arrière-plan pour le panneau latéral afin de ne pas interrompre la page courante
+        this.servicePatient.getPatientById(this.ticketRecent?.idPersonne, false).subscribe(
           valeur => {
             this.patientRecent = valeur;
             this.sauvegardeIdentitePatient();
@@ -74,7 +75,7 @@ export class TicketCourantComponent implements OnInit {
       this.serviceTicket.modifierOuNouveauTicket(this.ticketRecent!).subscribe(objet => {
         this.ticketRecent = objet;
         if (this.ticketRecent?.idPersonne) {
-          this.servicePatient.getPatientById(this.ticketRecent?.idPersonne).subscribe(
+          this.servicePatient.getPatientById(this.ticketRecent?.idPersonne, false).subscribe(
             valeur => {
               this.patientRecent = valeur;
               this.sauvegardeIdentitePatient();
